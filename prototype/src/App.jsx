@@ -475,7 +475,9 @@ function CancelAnalysisModal({ cancelling, onClose, onConfirm }) {
 }
 
 function Topbar({ dailyInsightsEnabled, route, onNavigate, reanalysis, onReanalyze, onClear, environment }) {
-  return <header className="topbar"><div className="brand"><div className="brand-mark">AM</div><div><b>Audio Memory</b><span>本地音频智能分析</span></div>{environment?.label && <span className="runtime-environment-badge">{environment.label}</span>}</div><div className="top-actions"><nav>{[['feed', '信息流'], ['history', '音频历史'], ['recall', '内容回溯']].map(([id, label]) => <button key={id} className={route === id ? 'active' : ''} onClick={() => onNavigate(id)}>{label}</button>)}</nav><button className="secondary reanalysis-entry" disabled={reanalysis.state === 'disabled' || reanalysis.state === 'stopping'} onClick={onReanalyze}>{reanalysis.buttonLabel}</button><button className="danger-ghost" disabled={!reanalysis.canClearHistory} onClick={onClear}>清除所有历史</button></div></header>;
+  const pages = [['feed', '信息流'], ['history', '音频历史'], ['recall', '内容回溯']];
+  if (dailyInsightsEnabled) pages.push(['profile', '用户画像']);
+  return <header className="topbar"><div className="brand"><div className="brand-mark">AM</div><div><b>Audio Memory</b><span>本地音频智能分析</span></div>{environment?.label && <span className="runtime-environment-badge">{environment.label}</span>}</div><div className="top-actions"><nav>{pages.map(([id, label]) => <button key={id} className={route === id ? 'active' : ''} onClick={() => onNavigate(id)}>{label}</button>)}</nav><button className="secondary reanalysis-entry" disabled={reanalysis.state === 'disabled' || reanalysis.state === 'stopping'} onClick={onReanalyze}>{reanalysis.buttonLabel}</button><button className="danger-ghost" disabled={!reanalysis.canClearHistory} onClick={onClear}>清除所有历史</button></div></header>;
 }
 
 function UploadFile({ file, onRemove }) {
