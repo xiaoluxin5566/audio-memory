@@ -143,13 +143,7 @@ async def read_page(candidate):
     url = candidate["url"]
     if not await public_addresses(url):
         raise ValueError("来源不是公开页面")
-    try:
-        result = await run_ept("webfetch", "--url", url, "--format", "markdown")
-        page = result.get("data") or result
-    except (OSError, ValueError, asyncio.TimeoutError):
-        page = {}
-    if not isinstance(page.get("content"), str) or not page["content"].strip():
-        page = await fetch_public_text(url)
+    page = await fetch_public_text(url)
     final_url = page.get("url") or url
     if len(page.get("content", "").strip()) < 80 or not await public_addresses(
         final_url

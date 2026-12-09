@@ -25,7 +25,7 @@ test('uploading a transcript makes a profile and insight accessible from the nor
       days: [{ date: '2026-11-21', markdown: '# 近期关注\n- 我在准备评审。', changes: [] }],
       pending: [], error: null,
     } });
-    return route.fulfill({ json: {} });
+    return route.fulfill({ status: 404, json: { detail: 'not found' } });
   });
   await page.goto('/');
   await page.getByLabel('逐字稿文件').setInputFiles({ name: '2026-11-21.txt', mimeType: 'text/plain', buffer: Buffer.from('我：准备评审。') });
