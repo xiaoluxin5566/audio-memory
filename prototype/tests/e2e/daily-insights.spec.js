@@ -5,6 +5,7 @@ test('uploading a transcript makes a profile and insight accessible from the nor
   await page.route(/^https?:\/\/[^/]+\/api\//, async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/health') return route.fulfill({ json: { status: 'ok', profile: 'production', daily_insights: 'enabled' } });
+    if (path === '/api/jobs/active' || path.endsWith('/reanalysis-batches/active')) return route.fulfill({ json: null });
     if (path === '/api/session') return route.fulfill({ json: { token: 'test-session' } });
     if (path === '/api/feed' || path === '/api/history') return route.fulfill({ json: { days: [], todos: [] } });
     if (path === '/api/providers') return route.fulfill({ json: { providers: [] } });

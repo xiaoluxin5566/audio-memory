@@ -148,7 +148,7 @@ export function App() {
   }, []);
   useEffect(() => {
     api.activeJob().then((job) => {
-      if (!job) return;
+      if (!job?.id) return;
       setState((current) => ({
         ...current,
         job: { ...job, progress: jobProgressValue(job) },
