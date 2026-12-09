@@ -868,4 +868,7 @@ async def cancel_job(job_id: str, request: Request) -> Response:
         raise HTTPException(status_code=status, detail=str(exc)) from exc
     finally:
         await request.app.state.sleep_prevention.release(job_id)
+    daily = getattr(request.app.state, 'daily_insights', None)
+    if daily is not None:
+        daily.remove('audio:' + job_id)
     return Response(status_code=204)

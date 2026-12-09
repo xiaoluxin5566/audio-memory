@@ -1,0 +1,10 @@
+.insights:not(:has(.day-block)):not(.ins-detail):not(:has([role='alert'])) { display: none; }
+.insights .result-card { margin-bottom: 12px; cursor: default; }
+.insights .result-card h3 { margin: 10px 0; }
+.insights .ins-detail, .insights.ins-detail { max-width: 800px; margin: 0 auto; }
+.insights.ins-detail > section { margin-top: 24px; }
+.daily-profile { margin-bottom: 16px; }
+.daily-profile > header { display: flex; align-items: center; gap: 12px; }
+.daily-profile > section { margin: 16px 0; }
+.daily-profile .profile-slot-empty { color: var(--muted, #61656f); }
+.upload-panel form label, form.upload-panel label { display: grid; gap: 4px; margin: 12px 0; }

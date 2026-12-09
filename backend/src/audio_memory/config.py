@@ -332,7 +332,7 @@ class RuntimeConfig:
     port: int
     keychain_service: str
     production_data_root: Path | None = field(default=None, repr=False, compare=False)
-    report_pipeline: str = "beta8_p1_p5_v1"
+    report_pipeline: str = "daily_insights_v1"
     beta8_search_provider: str | None = "kimi"
     beta8_search_model: str | None = "kimi-k2.6"
 
@@ -393,9 +393,10 @@ class RuntimeConfig:
             )
 
         report_pipeline = values.get(
-            "AUDIO_MEMORY_REPORT_PIPELINE", "beta8_p1_p5_v1"
+            "AUDIO_MEMORY_REPORT_PIPELINE", "daily_insights_v1"
         ).strip()
         if report_pipeline not in {
+            "daily_insights_v1",
             "single_report_v1",
             "beta8_multi_scene_v1",
             "beta8_indexed_scene_v2",
@@ -406,7 +407,7 @@ class RuntimeConfig:
                 "AUDIO_MEMORY_REPORT_PIPELINE must be exactly "
                 "'single_report_v1', 'beta8_multi_scene_v1', or "
                 "'beta8_indexed_scene_v2', 'beta8_writing_v1', or "
-                "'beta8_p1_p5_v1'"
+                "'beta8_p1_p5_v1', or 'daily_insights_v1'"
             )
         search_binding_explicit = (
             "AUDIO_MEMORY_BETA8_SEARCH_PROVIDER" in values

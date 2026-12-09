@@ -12,6 +12,7 @@ from audio_memory.prompts.beta8_p1_p5_composer import P1P5Prompts
 from audio_memory.prompts.composer import PromptComposer
 
 
+DAILY_INSIGHT_PIPELINE_KIND = "daily_insights_v1"
 SINGLE_REPORT_PIPELINE_KIND = "single_report_v1"
 BETA8_LEGACY_PIPELINE_KIND = "beta8_multi_scene_v1"
 BETA8_INDEXED_PIPELINE_KIND = "beta8_indexed_scene_v2"
@@ -23,7 +24,7 @@ BETA8_PIPELINE_KINDS = frozenset({
     BETA8_WRITING_PIPELINE_KIND,
     BETA8_P1_P5_PIPELINE_KIND,
 })
-KNOWN_PIPELINE_KINDS = frozenset({SINGLE_REPORT_PIPELINE_KIND}) | BETA8_PIPELINE_KINDS
+KNOWN_PIPELINE_KINDS = frozenset({SINGLE_REPORT_PIPELINE_KIND, DAILY_INSIGHT_PIPELINE_KIND}) | BETA8_PIPELINE_KINDS
 _MODERN_FIELDS = frozenset({
     "pipeline_kind",
     "provider_id",
@@ -64,6 +65,11 @@ class PipelineIdentity:
 
 
 def prompt_binding(pipeline_kind: str) -> tuple[str, list[dict[str, Any]]]:
+    if pipeline_kind == DAILY_INSIGHT_PIPELINE_KIND:
+        from audio_memory.recall.rrc.daily_insights import prompt_manifest
+
+        manifest = prompt_manifest()
+        return parameters_fingerprint({"prompts": manifest}), manifest
     if pipeline_kind == BETA8_P1_P5_PIPELINE_KIND:
         return P1P5Prompts.fixed_rules_hash(), P1P5Prompts.manifest()
     if pipeline_kind == BETA8_WRITING_PIPELINE_KIND:

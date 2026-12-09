@@ -11,7 +11,7 @@ import {
   uploadFailureState,
   uploadRemovalBlockMessage,
 } from './store.js';
-import { api } from './api/client.js';
+import { api, apiRequest } from './api/client.js';
 import { uploadFile } from './api/upload.js';
 import { analysisBlocks, configurableProviderEntries, markdownPresentation, normalizeFeed, normalizeHistory, runtimeMetricsPresentation, tokenUsagePresentation } from './api/state.js';
 import { isWritingV1Preview, useProviders } from './hooks/useProviders.js';
@@ -27,9 +27,12 @@ import './styles.css';
 
 const VOLCANO_ASR_API_KEY_URL = 'https://console.volcengine.com/speech/new/setting/apikeys';
 const INTERRUPTION_NOTICE_VERSION_KEY = 'audio-memory.analysis-interruption-notice-version';
+import { InsightFeed } from './components/InsightFeed.jsx';
+import { ProfileTimeline } from './components/ProfileTimeline.jsx';
+import { DailyTranscriptUpload } from './components/DailyTranscriptUpload.jsx';
 import { RecallPage } from './components/RecallPage.jsx';
-const ROUTES = { '/': 'feed', '/history': 'history', '/recall': 'recall' };
-const ROUTE_PATHS = { feed: '/', history: '/history', recall: '/recall' };
+const ROUTES = { '/': 'feed', '/history': 'history', '/recall': 'recall', '/profile': 'profile' };
+const ROUTE_PATHS = { feed: '/', history: '/history', recall: '/recall', profile: '/profile' };
 const sceneClass = {
   analysis: 'analysis', meeting: 'meeting', parenting: 'parenting', content: 'content',
   growth: 'growth', inspiration: 'inspiration', work_communication: 'meeting',
@@ -60,6 +63,8 @@ function validationTimeLabel(value) {
 
 export function App() {
   const [state, setState] = useState(() => createInitialState());
+  const [dailyInsightsEnabled, setDailyInsightsEnabled] = useState(false);
+  const [dailyUpload, setDailyUpload] = useState(null);
   const [environment, setEnvironment] = useState(null);
   const [retryingJob, setRetryingJob] = useState(false);
   const writingV1Preview = isWritingV1Preview(window.location.search);
@@ -84,6 +89,9 @@ export function App() {
   const lastFinishedReanalysis = useRef(null);
   const reportPreviewOpened = useRef(false);
   const reanalysis = useReanalysis();
+  useEffect(() => {
+    apiRequest('/health').then(data => setDailyInsightsEnabled(data.daily_insights === 'enabled')).catch(() => {});
+  }, []);
 
   const refreshContent = useCallback(async () => {
     const [feedPayload, historyPayload] = await Promise.all([api.feed(), api.history()]);
@@ -390,7 +398,7 @@ export function App() {
   const uploadLocked = startingAnalysis || Boolean(state.job && state.job.stage !== 'uploading');
   return (
     <div className="app-shell">
-      <Topbar route={route} onNavigate={navigate} reanalysis={reanalysisView} onReanalyze={openReanalysis} onClear={() => setClearOpen(true)} environment={environment} />
+      <Topbar dailyInsightsEnabled={dailyInsightsEnabled} route={route} onNavigate={navigate} reanalysis={reanalysisView} onReanalyze={openReanalysis} onClear={() => setClearOpen(true)} environment={environment} />
       {environment?.blocked ? <main className="runtime-environment-block" role="alert" aria-live="assertive"><p className="runtime-environment-kicker">已停止本地写入</p><h1>开发界面未连接到开发服务</h1><p>{environment.message}</p><span>请检查本地开发服务后刷新页面。</span></main> : <>
       {route === 'feed' && (
         <div className="home-layout">
@@ -424,18 +432,21 @@ export function App() {
               </div>
               {state.upload.error && <div className="inline-error"><b>{state.upload.error}</b><span>移除不支持的文件后可继续。</span></div>}
               <div className="file-stack">{state.upload.files.map((file) => <UploadFile key={file.id} file={file} onRemove={() => removeFile(file.id)} />)}</div>
-              {state.job && state.job.stage !== 'uploading' ? <JobPanel job={state.job} onRetry={resumeJob} onCancel={cancelJob} onRequestActiveCancel={requestActiveJobCancellation} retrying={retryingJob} /> : (
+              {state.job && state.job.stage !== 'uploading' ? <JobPanel dailyInsightsEnabled={dailyInsightsEnabled} job={state.job} onRetry={resumeJob} onCancel={cancelJob} onRequestActiveCancel={requestActiveJobCancellation} retrying={retryingJob} /> : (
                 <button className="primary full" disabled={startingAnalysis || !analysisSettings.loaded || !state.upload.files.length || state.upload.paused || state.upload.files.some((file) => file.progress < 100)} onClick={startAnalysis}>{startingAnalysis ? '正在启动分析…' : `开始分析${state.upload.files.length ? ` ${state.upload.files.length} 个文件` : ''}`}</button>
               )}
               <p className="privacy">音频会通过加密临时链接发送至火山语音转写，转写完成后自动删除；转写文本会发送给当前分析模型。</p>
             </section>
+            {dailyInsightsEnabled && <DailyTranscriptUpload onUploaded={setDailyUpload} />}
           </aside>
           <main className="feed-area">
             {writingV1Preview && !selectedCard && <WritingV1PreviewStatus enabled={writingV1Preview} />}
-            {selectedCard ? <CardDetail card={selectedCard.card} batch={selectedCard.batch} onClose={() => setSelectedCard(null)} onToast={setToast} /> : <Feed state={state} refresh={refreshContent} editingTodo={editingTodo} setEditingTodo={setEditingTodo} onOpenCard={(card, batch) => setSelectedCard({ card, batch })} />}
+            {!selectedCard && dailyInsightsEnabled && !writingV1Preview && <InsightFeed upload={dailyUpload} renderBody={text => <MarkdownReport markdown={text} />} />}
+            {selectedCard ? <CardDetail card={selectedCard.card} batch={selectedCard.batch} onClose={() => setSelectedCard(null)} onToast={setToast} /> : <Feed state={state} hideEmpty={dailyInsightsEnabled} refresh={refreshContent} editingTodo={editingTodo} setEditingTodo={setEditingTodo} onOpenCard={(card, batch) => setSelectedCard({ card, batch })} />}
           </main>
         </div>
       )}
+      {route === 'profile' && dailyInsightsEnabled && <ProfileTimeline />}
       {route === 'recall' && <RecallPage />}
       {route === 'history' && <History state={state} />}
       {providerOpen && <ProviderModal state={state} refresh={providerState.refresh} onClose={() => setProviderOpen(false)} onToast={setToast} />}
@@ -463,7 +474,7 @@ function CancelAnalysisModal({ cancelling, onClose, onConfirm }) {
   return <div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true" aria-labelledby="cancel-analysis-title"><h1 id="cancel-analysis-title">确认取消本次分析？</h1><p>只会清除本次上传的音频和处理进度，不会影响历史记录。</p><div className="modal-actions"><button className="secondary" disabled={cancelling} onClick={onClose}>继续分析</button><button className="danger-solid" disabled={cancelling} onClick={onConfirm}>{cancelling ? '正在取消…' : '确认取消'}</button></div></section></div>;
 }
 
-function Topbar({ route, onNavigate, reanalysis, onReanalyze, onClear, environment }) {
+function Topbar({ dailyInsightsEnabled, route, onNavigate, reanalysis, onReanalyze, onClear, environment }) {
   return <header className="topbar"><div className="brand"><div className="brand-mark">AM</div><div><b>Audio Memory</b><span>本地音频智能分析</span></div>{environment?.label && <span className="runtime-environment-badge">{environment.label}</span>}</div><div className="top-actions"><nav>{[['feed', '信息流'], ['history', '音频历史'], ['recall', '内容回溯']].map(([id, label]) => <button key={id} className={route === id ? 'active' : ''} onClick={() => onNavigate(id)}>{label}</button>)}</nav><button className="secondary reanalysis-entry" disabled={reanalysis.state === 'disabled' || reanalysis.state === 'stopping'} onClick={onReanalyze}>{reanalysis.buttonLabel}</button><button className="danger-ghost" disabled={!reanalysis.canClearHistory} onClick={onClear}>清除所有历史</button></div></header>;
 }
 
@@ -472,7 +483,7 @@ function UploadFile({ file, onRemove }) {
   return <div className={`upload-file ${file.invalid ? 'invalid' : ''}`}><div className="file-type">{file.type}</div><div className="file-main"><b>{file.name}</b><span>{prettySize(file.size)} · {status}</span>{!file.invalid && !file.failed && file.progress < 100 && <div className="progress"><i style={{ width: `${file.progress}%` }} /></div>}</div><button className="icon-button" onClick={onRemove} aria-label={`移除 ${file.name}`}>×</button></div>;
 }
 
-function JobPanel({ job, onRetry, onCancel, onRequestActiveCancel, retrying }) {
+function JobPanel({ dailyInsightsEnabled, job, onRetry, onCancel, onRequestActiveCancel, retrying }) {
   if (job.stage === 'interrupted') return <div className="job-card warning"><b>发现未完成的分析任务</b><p>上次处理在中断前已保存进度，可以从中断位置继续。</p><div><button className="secondary" onClick={onCancel}>取消任务</button><button className="primary" disabled={retrying} onClick={onRetry}>{retrying ? '正在继续…' : '继续分析'}</button></div></div>;
   if (job.stage === 'completed') return null;
   const transcribing = job.stage === 'transcribing';
@@ -484,11 +495,11 @@ function JobPanel({ job, onRetry, onCancel, onRequestActiveCancel, retrying }) {
   }
   const phase = transcribing ? `${job.local_phase || (cloudTranscription ? '准备云端转写' : '准备本地转写')}${job.batch_total ? ` ${job.batch_current}/${job.batch_total}` : ''}` : analysis.title;
   const analysisStage = job.analysis_phase === 'pending' ? '等待领取' : '进行中';
-  return <div className="job-card"><div className="job-title"><b>{phase}</b>{transcribing && <span>{Math.round(job.progress * 10) / 10}%</span>}</div>{transcribing && <div className="progress large"><i style={{ width: `${job.progress}%` }} /></div>}<p className="job-eta">{formatJobEta(job)}</p>{transcribing && <p>{cloudTranscription ? '云端转写由火山语音完成，任务进度会在文件上传、提交和结果返回时更新。' : '快速转写（Beta）可能遗漏低音量、远场或重叠语音，也可能把背景媒体识别为对话。关键人物、数字、日期和待办请回听原音频确认。'}</p>}<div className="stage-row done"><i />音频上传<span>已完成</span></div><div className={`stage-row ${transcribing ? 'doing' : 'done'}`}><i />{cloudTranscription ? '云端转写' : '本地转写与时间轴校验'}<span>{transcribing ? '进行中' : '已完成'}</span></div><div className={`stage-row ${transcribing ? 'waiting' : 'doing'}`}><i />生成全天报告<span>{transcribing ? '等待中' : analysisStage}</span></div>{!transcribing && <p>{analysis.detail}</p>}<button className="secondary full" onClick={onRequestActiveCancel}>取消本次分析</button></div>;
+  return <div className="job-card"><div className="job-title"><b>{phase}</b>{transcribing && <span>{Math.round(job.progress * 10) / 10}%</span>}</div>{transcribing && <div className="progress large"><i style={{ width: `${job.progress}%` }} /></div>}<p className="job-eta">{formatJobEta(job)}</p>{transcribing && <p>{cloudTranscription ? '云端转写由火山语音完成，任务进度会在文件上传、提交和结果返回时更新。' : '快速转写（Beta）可能遗漏低音量、远场或重叠语音，也可能把背景媒体识别为对话。关键人物、数字、日期和待办请回听原音频确认。'}</p>}<div className="stage-row done"><i />音频上传<span>已完成</span></div><div className={`stage-row ${transcribing ? 'doing' : 'done'}`}><i />{cloudTranscription ? '云端转写' : '本地转写与时间轴校验'}<span>{transcribing ? '进行中' : '已完成'}</span></div><div className={`stage-row ${transcribing ? 'waiting' : 'doing'}`}><i />{dailyInsightsEnabled ? '生成画像与每日洞察' : '生成全天报告'}<span>{transcribing ? '等待中' : analysisStage}</span></div>{!transcribing && <p>{analysis.detail}</p>}<button className="secondary full" onClick={onRequestActiveCancel}>取消本次分析</button></div>;
 }
 
-function Feed({ state, refresh, editingTodo, setEditingTodo, onOpenCard }) {
-  if (!state.feed.length && !state.todos.length) return <div className="empty-feed"><div className="empty-mark">AM</div><h2>先上传音频</h2><p>分析完成后，系统会自主判断值得关注的内容，并生成深度分析卡片。</p></div>;
+function Feed({ state, hideEmpty, refresh, editingTodo, setEditingTodo, onOpenCard }) {
+  if (!state.feed.length && !state.todos.length) return hideEmpty ? null : <div className="empty-feed"><div className="empty-mark">AM</div><h2>先上传音频</h2><p>分析完成后，系统会自主判断值得关注的内容，并生成深度分析卡片。</p></div>;
   const incomplete = state.todos.filter((todo) => !todo.completed);
   const completed = state.todos.filter((todo) => todo.completed);
   return <div className="feed-content">{state.todos.length > 0 && <section className="todo-card"><div className="todo-head"><h2>全局待办</h2><span>{incomplete.length} 项未完成</span></div>{incomplete.map((todo) => <TodoRow key={todo.id} todo={todo} refresh={refresh} editingTodo={editingTodo} setEditingTodo={setEditingTodo} />)}{completed.length > 0 && <><div className="completed-label">已完成 · {completed.length}</div>{completed.map((todo) => <TodoRow key={todo.id} todo={todo} refresh={refresh} editingTodo={editingTodo} setEditingTodo={setEditingTodo} />)}</>}</section>}{state.feed.map((batch) => {

@@ -81,6 +81,7 @@ async def test_health_is_ready_after_application_startup(tmp_path: Path) -> None
         "platform": "macOS",
         "architecture": "arm64",
         "profile": "production",
+        "daily_insights": "enabled",
     }
 
 

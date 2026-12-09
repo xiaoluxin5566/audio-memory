@@ -74,7 +74,7 @@ def sha256_file(path: Path) -> str:
 def validate_published_cards(
     cards: list[dict[str, object]], published_card_count: int | None
 ) -> None:
-    """Validate the variable-size Beta 8 publication returned by the feed."""
+    """Validate the publication returned by the feed."""
     assert cards, cards
     assert published_card_count == len(cards), {
         "feed_card_count": len(cards),
@@ -120,6 +120,7 @@ def isolated_paths(home: Path) -> AppPaths:
         staging=paths.staging,
         audio=paths.audio,
         models=installed_models,
+        models_writable=False,
         prompts=paths.prompts,
     )
 
@@ -252,6 +253,15 @@ def main() -> None:
             assert transcript_count > 0, transcript_count
             assert version_status == "completed", version_status
             validate_published_cards(cards, published_card_count)
+            if __version__ == "0.1.0-beta.11":
+                profile = client.get("/api/daily-insights/profile").json()
+                daily = client.get("/api/daily-insights").json()
+                assert profile["days"] and not profile["pending"] and not profile["error"]
+                assert daily and all(
+                    item["status"] == "ready" and item["prompt_version"] == "V1.4"
+                    for item in daily
+                )
+                assert {item["date"] for item in daily} == {item["date"] for item in profile["days"]}
             searched = bool(sources)
             attempted = bool(rounds)
             errors = [

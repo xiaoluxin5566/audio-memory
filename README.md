@@ -1,8 +1,8 @@
 # Audio Memory
 
-当前发布版本：**`0.1.0-beta.10`**。仅支持 macOS Apple Silicon，属于小范围 Beta，请保留原始音频。
+当前发布版本：**`0.1.0-beta.11`**。仅支持 macOS Apple Silicon，属于小范围 Beta，请保留原始音频。
 
-[下载 Beta 10 发布包](https://github.com/xiaoluxin5566/audio-memory/releases/download/v0.1.0-beta.10/audio-memory-v0.1.0-beta.10-macos-arm64.tar.gz) · [版本变化](CHANGELOG.md) · [隐私说明](PRIVACY.md)
+[下载 Beta 11 发布包](https://github.com/xiaoluxin5566/audio-memory/releases/download/v0.1.0-beta.11/audio-memory-v0.1.0-beta.11-macos-arm64.tar.gz) · [版本变化](CHANGELOG.md) · [隐私说明](PRIVACY.md)
 
 Audio Memory 是面向 macOS Apple Silicon 的音频记忆 Demo。本机保存音频、转写和报告；正常产品转写使用火山引擎豆包录音文件识别 2.0，报告使用 DeepSeek V4 Pro，按需使用 Kimi 搜索公开资料。云端处理涉及音频和文字传输，具体边界见下方说明。
 
@@ -32,22 +32,26 @@ Audio Memory 是面向 macOS Apple Silicon 的音频记忆 Demo。本机保存�
 - 发布包自带 `ffmpeg`、`ffprobe` 和 `uv`，无需预先安装 Homebrew、Python、uv、Node.js 或 npm
 - 安装器会准备应用私有的 Python 环境及随版本要求的依赖；安装与云端处理需要网络
 
+## 用户画像与每日洞察
+
+在「信息流」上传 MP3、AAC 或带录音日期的 TXT、Markdown 逐字稿。音频完成转写后，与逐字稿一起按录音日期进入同一流程。没有录音日期的音频按本机上传日归档。系统先生成当日画像，再结合原文写出洞察卡片。「用户画像」可以查看每日快照和变化。音频中的未确认说话人不会标为佩戴者。
+
 ## 安装与启动
 
-从 [Beta 10 发布页](https://github.com/xiaoluxin5566/audio-memory/releases/tag/v0.1.0-beta.10) 下载以下两个文件，放在同一目录：
+从 [Beta 11 发布页](https://github.com/xiaoluxin5566/audio-memory/releases/tag/v0.1.0-beta.11) 下载以下两个文件，放在同一目录：
 
-- `audio-memory-v0.1.0-beta.10-macos-arm64.tar.gz`
-- `audio-memory-v0.1.0-beta.10-macos-arm64.tar.gz.sha256`
+- `audio-memory-v0.1.0-beta.11-macos-arm64.tar.gz`
+- `audio-memory-v0.1.0-beta.11-macos-arm64.tar.gz.sha256`
 
 在该目录中先验证校验值；只有校验成功后才继续解压和安装：
 
 ```bash
-shasum -a 256 -c audio-memory-v0.1.0-beta.10-macos-arm64.tar.gz.sha256
+shasum -a 256 -c audio-memory-v0.1.0-beta.11-macos-arm64.tar.gz.sha256
 ```
 
 ```bash
-tar -xzf audio-memory-v0.1.0-beta.10-macos-arm64.tar.gz
-cd audio-memory-v0.1.0-beta.10
+tar -xzf audio-memory-v0.1.0-beta.11-macos-arm64.tar.gz
+cd audio-memory-v0.1.0-beta.11
 ./scripts/install-release.sh
 export PATH="$HOME/.local/bin:$PATH"
 audio-memory start

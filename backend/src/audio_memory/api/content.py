@@ -153,4 +153,7 @@ async def clear_history(payload: ClearInput, request: Request) -> Response:
         ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    daily = getattr(request.app.state, 'daily_insights', None)
+    if daily is not None:
+        await daily.clear()
     return Response(status_code=204)
