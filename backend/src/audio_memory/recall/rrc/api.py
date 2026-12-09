@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field, ConfigDict
 
@@ -55,12 +55,18 @@ def page_router(root: Path, index_dir: Path | None, sources: Path | None, keycha
     locks = {}
     publication = asyncio.Lock()
 
+    def register_insight(request, file_id, payload):
+        daily = getattr(request.app.state, 'daily_insights', None)
+        if daily is not None:
+            daily.register(f'rrc:{file_id}', {payload.recorded_at.date().isoformat(): payload.content})
+            daily.start()
+
     @router.get('/rrc-transcripts')
     async def list_transcripts():
         return uploads.files
 
     @router.put('/rrc-transcripts/{file_id}')
-    async def upload(file_id:UUID, payload:TranscriptInput):
+    async def upload(file_id: UUID, payload: TranscriptInput, request: Request):
         secret = RecallCredentials(MacSecurityClient(), service=keychain_service).read('corporate').secret
         if not secret:
             raise HTTPException(503,'corporate_model_not_configured')
@@ -68,6 +74,7 @@ def page_router(root: Path, index_dir: Path | None, sources: Path | None, keycha
             digest = hashlib.sha256(payload.model_dump_json().encode()).hexdigest()
             existing = uploads.files.get(str(file_id))
             if existing and existing.get('digest') == digest:
+                register_insight(request, file_id, payload)
                 return existing
             async with httpx.AsyncClient(trust_env=False,timeout=220) as http:
                 token = secret.decode()
@@ -91,16 +98,20 @@ def page_router(root: Path, index_dir: Path | None, sources: Path | None, keycha
                 raise
             if previous:
                 shutil.rmtree(root/previous['revision'])
+            register_insight(request, file_id, payload)
             return item
 
     @router.delete('/rrc-transcripts/{file_id}')
-    async def delete(file_id:UUID):
+    async def delete(file_id: UUID, request: Request):
         async with locks.setdefault(('file',file_id),asyncio.Lock()), publication:
             files = uploads.files.copy()
             previous = files.pop(str(file_id),None)
             if previous:
                 uploads.activate(files)
                 shutil.rmtree(root/previous['revision'])
+            daily = getattr(request.app.state, 'daily_insights', None)
+            if daily is not None:
+                daily.remove(f'rrc:{file_id}')
             return dict(deleted=bool(previous))
 
 

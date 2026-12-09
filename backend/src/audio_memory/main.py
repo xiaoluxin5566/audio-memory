@@ -57,6 +57,10 @@ from audio_memory.transcription.eta import TranscriptionEtaTracker
 from audio_memory.transcription.risk_service import TranscriptionRiskGateService
 from audio_memory.prompts.store import PromptStore
 from audio_memory.analysis.single_report_runner import SingleReportRunner
+from audio_memory.analysis.daily_insight_runner import DailyInsightRunner
+from audio_memory.analysis.pipeline_identity import DAILY_INSIGHT_PIPELINE_KIND
+from audio_memory.api.daily_insights import router as daily_insights_router
+from audio_memory.recall.rrc.daily_insights import DailyInsights
 from audio_memory.analysis.beta8_runner import Beta8ReportRunner
 from audio_memory.analysis.beta8_writing_runner import Beta8WritingRunner
 from audio_memory.analysis.beta8_p1_p5_runner import Beta8P1P5Runner
@@ -301,6 +305,11 @@ def create_app(
                 publisher=analysis_publisher,
                 generation_source=coordinator,
             )
+            daily_insights = DailyInsights(
+                resolved_paths.runtime / "daily-insights.json", analysis_client, coordinator,
+                write_boundary=development_boundary,
+            )
+            app.state.daily_insights = daily_insights
             beta8_search_executor = Beta8SearchExecutor(
                 analysis_client,
                 provider_id=resolved_runtime_config.beta8_search_provider,
@@ -333,6 +342,7 @@ def create_app(
                 database=database,
                 runners={
                     SINGLE_REPORT_PIPELINE_KIND: single_report_runner,
+                    DAILY_INSIGHT_PIPELINE_KIND: DailyInsightRunner(single_report_runner, daily_insights),
                     BETA8_LEGACY_PIPELINE_KIND: beta8_report_runner,
                     BETA8_INDEXED_PIPELINE_KIND: beta8_report_runner,
                     BETA8_WRITING_PIPELINE_KIND: beta8_writing_runner,
@@ -412,6 +422,9 @@ def create_app(
             analysis_tasks = getattr(app.state, "analysis_task_coordinator", None)
             if analysis_tasks is not None:
                 await analysis_tasks.close()
+            daily_insights = getattr(app.state, "daily_insights", None)
+            if daily_insights is not None:
+                await daily_insights.close()
             for client in provider_clients:
                 await client.aclose()
             for task in getattr(app.state, "transcription_tasks", {}).values():
@@ -444,6 +457,7 @@ def create_app(
     app.include_router(asr_router)
     app.include_router(readiness_router)
     app.include_router(jobs_router)
+    app.include_router(daily_insights_router)
     app.include_router(events_router)
     app.include_router(prompts_router)
     app.include_router(content_router)
@@ -460,6 +474,7 @@ def create_app(
             "platform": "macOS" if platform.system() == "Darwin" else platform.system(),
             "architecture": platform.machine(),
             "profile": resolved_runtime_config.profile.value,
+            "daily_insights": "enabled",
         }
         if resolved_environment_label:
             payload["environment_label"] = resolved_environment_label
@@ -472,7 +487,7 @@ def create_app(
 
         @app.get("/{frontend_path:path}", include_in_schema=False)
         async def frontend(frontend_path: str) -> FileResponse:
-            if frontend_path not in {"", "history", "recall", "settings/prompts"}:
+            if frontend_path not in {"", "history", "recall", "profile", "settings/prompts"}:
                 raise HTTPException(status_code=404, detail="Not found")
             return FileResponse(resolved_frontend / "index.html")
 

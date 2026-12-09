@@ -24,7 +24,7 @@ def test_runtime_config_preserves_production_defaults(tmp_path: Path) -> None:
     assert config.paths.models == config.paths.root / "models"
     assert config.port == 8765
     assert config.keychain_service == "Audio Memory"
-    assert config.report_pipeline == "beta8_p1_p5_v1"
+    assert config.report_pipeline == "daily_insights_v1"
     assert config.beta8_search_provider == "kimi"
     assert config.beta8_search_model == "kimi-k2.6"
 
